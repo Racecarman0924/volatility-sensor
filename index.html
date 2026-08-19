@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Volatility Sensor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --bg:#070b12; --bg2:#0d1420; --bg3:#131c2b; --raised:#18233490;
+    --ink:#e8eef7; --dim:#97a6bd; --faint:#5f6f88; --line:#1e2a3d;
+    --accent:#46c6d6; --accent2:#e6a94a; --hot:#ef5350; --cool:#3ad29f;
+    --maxw:1180px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif; font-size:17px; line-height:1.65;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 28px}
+  h1,h2,h3{font-family:"Fraunces",Georgia,serif; font-weight:600; line-height:1.08; text-wrap:balance; margin:0}
+  .mono{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums}
+  .eyebrow{font-family:"IBM Plex Mono",monospace; font-size:12.5px; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); margin:0 0 18px}
+  a{color:var(--accent); text-decoration:none} a:hover{text-decoration:underline}
+
+  /* nav */
+  nav{position:fixed; top:0; left:0; right:0; z-index:50; display:flex; justify-content:space-between; align-items:center;
+    padding:14px 28px; backdrop-filter:blur(10px); background:#070b12cc; border-bottom:1px solid transparent; transition:border-color .3s}
+  nav.scrolled{border-color:var(--line)}
+  nav .brand{font-family:"IBM Plex Mono",monospace; font-size:13px; letter-spacing:.16em; color:var(--ink)}
+  nav .brand b{color:var(--accent)}
+  nav .links{display:flex; gap:26px; font-size:13.5px}
+  nav .links a{color:var(--dim)} nav .links a:hover{color:var(--ink); text-decoration:none}
+  @media(max-width:760px){nav .links{display:none}}
+
+  /* hero */
+  .hero{position:relative; height:100svh; min-height:640px; width:100%; overflow:hidden}
+  #heroCanvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+  .hero-grad{position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 8%, transparent 40%, #070b12 88%),
+               linear-gradient(180deg, #070b1266 0%, transparent 30%, transparent 62%, #070b12 100%)}
+  .hero-copy{position:absolute; left:0; right:0; bottom:8%; z-index:2; pointer-events:none}
+  .hero-copy .wrap{pointer-events:none}
+  .hero h1{font-size:clamp(42px,7.2vw,92px); font-weight:900; letter-spacing:-.015em}
+  .hero h1 em{font-style:italic; color:var(--accent)}
+  .hero .sub{max-width:620px; margin-top:22px; font-size:clamp(16px,2vw,20px); color:var(--dim)}
+  .hero .tag{display:inline-block; margin-bottom:26px; font-family:"IBM Plex Mono",monospace; font-size:12.5px;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--accent2); border:1px solid var(--line); border-radius:999px; padding:6px 14px; background:#0d142088}
+  .scrollhint{position:absolute; bottom:26px; left:50%; transform:translateX(-50%); z-index:3; color:var(--faint); font-size:12px;
+    font-family:"IBM Plex Mono",monospace; letter-spacing:.15em; text-transform:uppercase; animation:bob 2.4s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(7px)}}
+
+  /* sections */
+  section{padding:110px 0; position:relative}
+  section.tight{padding:80px 0}
+  .lede{font-size:clamp(20px,2.6vw,27px); line-height:1.5; font-family:"Fraunces",serif; font-weight:400; color:var(--ink); max-width:760px}
+  .sec-h{font-size:clamp(30px,4.4vw,50px); letter-spacing:-.01em; max-width:820px}
+  p.body{max-width:680px; color:#c7d2e2; margin:20px 0 0}
+  p.body.dim{color:var(--dim)}
+  .rule{height:1px; background:var(--line); border:0; margin:0}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center}
+  @media(max-width:860px){.grid2{grid-template-columns:1fr; gap:32px}}
+
+  /* canvas panels */
+  .panel{position:relative; border:1px solid var(--line); border-radius:14px; background:
+      linear-gradient(180deg,#0d1420,#0a111b); overflow:hidden; box-shadow:0 30px 80px -40px #000}
+  .panel canvas{display:block; width:100%; height:100%}
+  .stage{height:clamp(340px,52vh,540px)}
+  .panel .hud{position:absolute; top:14px; left:16px; font-family:"IBM Plex Mono",monospace; font-size:11.5px;
+    letter-spacing:.12em; text-transform:uppercase; color:var(--faint); pointer-events:none}
+  .panel .hint{position:absolute; bottom:12px; right:16px; font-family:"IBM Plex Mono",monospace; font-size:11px;
+    color:var(--faint); pointer-events:none}
+  .toggle{position:absolute; top:12px; right:12px; display:flex; gap:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; z-index:4}
+  .toggle button{appearance:none; border:0; background:#0d1420; color:var(--dim); font-family:"IBM Plex Mono",monospace;
+    font-size:12px; padding:8px 14px; cursor:pointer; transition:.15s}
+  .toggle button.on{background:var(--accent); color:#04222a; font-weight:600}
+  .toggle button:not(.on):hover{color:var(--ink)}
+  .legend{display:flex; gap:18px; flex-wrap:wrap; margin-top:18px; font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--dim)}
+  .legend span{display:inline-flex; align-items:center; gap:8px}
+  .sw{width:13px; height:13px; border-radius:3px; display:inline-block}
+
+  /* metric row */
+  .metrics{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:40px}
+  @media(max-width:760px){.metrics{grid-template-columns:repeat(2,1fr)}}
+  .metric{border:1px solid var(--line); border-radius:12px; padding:20px 18px; background:var(--bg2)}
+  .metric .k{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--faint)}
+  .metric .v{font-family:"IBM Plex Mono",monospace; font-size:clamp(24px,3.4vw,34px); font-weight:500; margin-top:8px}
+  .metric .n{font-size:13px; color:var(--dim); margin-top:6px}
+  .v.hot{color:var(--hot)} .v.cool{color:var(--cool)} .v.warm{color:var(--accent2)} .v.acc{color:var(--accent)}
+
+  /* formula */
+  .formula{border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:0 10px 10px 0;
+    background:#0b1220; padding:22px 26px; margin:26px 0; overflow-x:auto}
+  .formula .eq{font-family:"IBM Plex Mono",monospace; font-size:clamp(15px,2.1vw,19px); color:var(--ink); white-space:nowrap}
+  .formula .cap{font-size:14px; color:var(--dim); margin-top:12px; white-space:normal}
+  .formula .cap b{color:var(--accent); font-weight:500}
+  var{font-style:italic; font-family:"Fraunces",serif; color:var(--accent)}
+  sub,sup{font-family:"IBM Plex Mono",monospace; font-size:.7em}
+
+  .steps{counter-reset:s; margin-top:40px; display:grid; gap:2px}
+  .step{display:grid; grid-template-columns:54px 1fr; gap:20px; padding:26px 0; border-top:1px solid var(--line)}
+  .step:last-child{border-bottom:1px solid var(--line)}
+  .step .num{counter-increment:s; font-family:"IBM Plex Mono",monospace; color:var(--accent); font-size:14px}
+  .step .num::before{content:"0" counter(s)}
+  .step h3{font-size:22px; margin-bottom:8px}
+  .step p{margin:0; color:var(--dim); max-width:620px}
+
+  .ask{border:1px solid var(--line); border-radius:12px; padding:24px 26px; background:linear-gradient(180deg,#0e1622,#0a111b); margin-top:16px}
+  .ask h3{font-size:19px; color:var(--ink); margin-bottom:6px; font-family:"IBM Plex Sans",sans-serif; font-weight:600}
+  .ask p{margin:0; color:var(--dim); font-size:15px}
+  .asklist{display:grid; gap:14px; margin-top:34px}
+
+  footer{border-top:1px solid var(--line); padding:56px 0 80px; color:var(--faint); font-size:13.5px}
+  footer .mono{color:var(--dim)}
+  .status{display:inline-flex; align-items:center; gap:9px; font-family:"IBM Plex Mono",monospace; font-size:12.5px}
+  .dot{width:8px; height:8px; border-radius:50%; display:inline-block}
+  .reveal{opacity:0; transform:translateY(24px); transition:opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1; transform:none}
+  @media(prefers-reduced-motion:reduce){.reveal{opacity:1; transform:none; transition:none} .scrollhint{animation:none}}
+</style>
+</head>
+<body>
+
+
+<nav id="nav">
+  <div class="brand">FLOW·SENSOR / <b>§2.1</b></div>
+  <div class="links">
+    <a href="#what">The sensor</a>
+    <a href="#surface">Surface</a>
+    <a href="#tree">Pricing</a>
+    <a href="#latency">Latency</a>
+    <a href="#math">Math</a>
+    <a href="#help">Mentorship</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <canvas id="heroCanvas"></canvas>
+  <div class="hero-grad"></div>
+  <div class="hero-copy"><div class="wrap">
+    <span class="tag">Layer §2.1 · Implied-Volatility Inversion</span>
+    <h1>The <em>volatility</em><br>sensor</h1>
+    <p class="sub">You can't see what options dealers are holding. But their whole position is written into one surface of numbers — the implied-volatility surface. This is the layer that reads it.</p>
+  </div></div>
+  <div class="scrollhint">scroll · drag the surface</div>
+</header>
+
+<section id="what" class="tight">
+  <div class="wrap">
+    <p class="eyebrow reveal">What the sensor does</p>
+    <p class="lede reveal">Every option trades at a price. Hidden inside that price is a single number — <var>σ</var>, the market's expected volatility. Recover it for every contract and you can reconstruct how dealers are positioned, and which way they'll be forced to trade as the market moves.</p>
+    <p class="body dim reveal">This site explains one layer of a larger system: <b style="color:var(--ink)">turning live option prices into implied volatilities</b>, fast enough to run on a live feed. It's a pure computation-and-latency problem — and it's where we're looking for engineering mentorship. The surface above is a real implied-volatility surface; drag it.</p>
+  </div>
+</section>
+
+<hr class="rule"/>
+
+<section id="surface">
+  <div class="wrap">
+    <div class="grid2">
+      <div>
+        <p class="eyebrow reveal">The object we recover</p>
+        <h2 class="sec-h reveal">One number per option,<br>a whole surface of intent.</h2>
+        <p class="body reveal">Implied volatility isn't constant. Plotted across <b style="color:var(--ink)">strike</b> (how far from today's price) and <b style="color:var(--ink)">time to expiry</b>, it forms a surface with real structure:</p>
+        <p class="body dim reveal"><b style="color:var(--accent)">The skew</b> — downside strikes carry higher volatility, because crashes are feared. <b style="color:var(--accent)">The smile</b> — volatility curves up at the wings. <b style="color:var(--accent)">Term structure</b> — the shape flattens as expiry lengthens. Each contour is a clue to dealer positioning. Recovering this surface, live and accurately, is the job of §2.1.</p>
+        <div class="legend reveal">
+          <span><i class="sw" style="background:#2a9fb5"></i>lower vol</span>
+          <span><i class="sw" style="background:#e6b24a"></i>mid</span>
+          <span><i class="sw" style="background:#e5484d"></i>higher vol</span>
+        </div>
+      </div>
+      <div class="panel stage reveal">
+        <div class="hud">IMPLIED-VOL SURFACE · strike × tenor × σ</div>
+        <canvas id="surfCanvas"></canvas>
+        <div class="hint">drag to rotate · scroll to zoom</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule"/>
+
+<section id="tree">
+  <div class="wrap">
+    <p class="eyebrow reveal">Where it gets hard</p>
+    <h2 class="sec-h reveal">Recovering σ means pricing options<br>thousands of times a second.</h2>
+    <p class="body reveal">To find the volatility that matches a price, you <b style="color:var(--ink)">guess a volatility, price the option, and adjust</b> — dozens of times per option, for hundreds of options, continuously. For American options that pay cash dividends there's no formula; you price on a <b style="color:var(--ink)">lattice</b>, a fan of possible future prices.</p>
+    <p class="body dim reveal">A cash dividend makes the stock jump down on the ex-date. That jump <b style="color:var(--accent2)">breaks the lattice's clean grid</b>. The naive fix re-grows a whole new sub-tree at every node after every dividend — and the node count detonates. Toggle it:</p>
+    <div class="panel stage reveal" style="margin-top:34px">
+      <div class="toggle">
+        <button id="btnRec" class="on">recombining · O(N²)</button>
+        <button id="btnNon">non-recombining · O(N^(1+D))</button>
+      </div>
+      <div class="hud" id="latHud">CLEAN LATTICE · node count grows with N²</div>
+      <canvas id="treeCanvas"></canvas>
+      <div class="hint">drag to rotate</div>
+    </div>
+    <p class="body dim reveal" style="margin-top:22px">The clean version is what makes real-time pricing possible. The exploded version is the trap we fell into — and the reason this whole layer became a latency problem.</p>
+  </div>
+</section>
+
+<hr class="rule"/>
+
+<section id="latency">
+  <div class="wrap">
+    <p class="eyebrow reveal">The wall</p>
+    <h2 class="sec-h reveal">One dividend turned<br>38&#8239;ms into 6&#8239;minutes.</h2>
+    <p class="body reveal">Measured, single option price. The non-recombining lattice is <span class="mono" style="color:var(--accent2)">O(N<sup>1+D</sup>)</span> — each dividend <var>D</var> multiplies the cost by the grid size <var>N</var>. Long-dated options carry 4–8 dividends, so the price of a single option ran to <b style="color:var(--hot)">hours</b>. One implied vol needs ~45 of these prices.</p>
+    <div class="panel stage reveal" style="margin-top:34px; height:clamp(360px,50vh,520px)">
+      <div class="hud">TIME PER SINGLE OPTION PRICE · log scale</div>
+      <canvas id="barCanvas"></canvas>
+      <div class="hint">drag to rotate</div>
+    </div>
+    <div class="metrics">
+      <div class="metric reveal"><div class="k">no dividend</div><div class="v">38&#8239;ms</div><div class="n">clean lattice, N=1601</div></div>
+      <div class="metric reveal"><div class="k">1 dividend</div><div class="v warm">23&#8239;s</div><div class="n">~600× slower</div></div>
+      <div class="metric reveal"><div class="k">2 dividends</div><div class="v hot">399&#8239;s</div><div class="n">6.6 minutes · one price</div></div>
+      <div class="metric reveal"><div class="k">the fix (VN)</div><div class="v cool">18&#8239;ms</div><div class="n">any dividend count</div></div>
+    </div>
+    <p class="body reveal" style="margin-top:40px"><b style="color:var(--ink)">What we tried, in order.</b></p>
+    <div class="steps reveal">
+      <div class="step"><div class="num"></div><div><h3>Port to C++</h3><p>A faithful C++ port cut a 1-dividend price from 23&#8239;s to 648&#8239;ms — about 40× from the language alone. But a 4-dividend option was still 38&#8239;s. A constant speed-up can't beat an exponential algorithm.</p></div></div>
+      <div class="step"><div class="num"></div><div><h3>Hand-optimize the hot loop</h3><p>Profiling showed 99% of the time in the inner arithmetic, &lt;1% in memory allocation. Careful micro-optimization won 1.6×, bit-for-bit identical results. The cost was raw math, not overhead.</p></div></div>
+      <div class="step"><div class="num"></div><div><h3>Change the algorithm</h3><p>The real fix: a method (Vellekoop–Nieuwenhuis) that keeps the lattice clean and is <b style="color:var(--cool)">independent of the dividend count</b>. Result: 18&#8239;ms flat, same accuracy (validated to &lt;10<sup>-4</sup> vol points against exact benchmarks).</p></div></div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule"/>
+
+<section id="math">
+  <div class="wrap">
+    <p class="eyebrow reveal">The mathematics</p>
+    <h2 class="sec-h reveal">Inversion, in five equations.</h2>
+    <p class="body reveal">Everything below is what the code actually computes. Read it top to bottom and you have the whole layer.</p>
+
+    <div class="formula reveal">
+      <div class="eq">find&nbsp; <var>σ</var> &nbsp;such that&nbsp; Price<sub>model</sub>(<var>S</var>, <var>K</var>, <var>τ</var>, <var>r</var>, <var>q</var>, <var>σ</var>) = Price<sub>market</sub></div>
+      <div class="cap"><b>The inversion.</b> Every input except <var>σ</var> is observable, and the market hands us the price. We solve for the one unknown — the implied volatility. <var>S</var> spot, <var>K</var> strike, <var>τ</var> time to expiry, <var>r</var> rate, <var>q</var> dividends.</div>
+    </div>
+
+    <div class="formula reveal">
+      <div class="eq"><var>C</var> = <var>S</var>·e<sup>−qτ</sup>·N(<var>d</var><sub>1</sub>) − <var>K</var>·e<sup>−rτ</sup>·N(<var>d</var><sub>2</sub>) &nbsp;,&nbsp; <var>d</var><sub>1,2</sub> = [ln(<var>S</var>/<var>K</var>) + (<var>r</var>−<var>q</var> ± ½<var>σ</var>²)<var>τ</var>] / (<var>σ</var>√<var>τ</var>)</div>
+      <div class="cap"><b>European (index options).</b> Black–Scholes gives the price in closed form. It's smooth in <var>σ</var>, so we invert with Newton's method — a handful of steps.</div>
+    </div>
+
+    <div class="formula reveal">
+      <div class="eq"><var>σ</var><sub>n+1</sub> = <var>σ</var><sub>n</sub> − [ Price(<var>σ</var><sub>n</sub>) − mkt ] / <var>ν</var>(<var>σ</var><sub>n</sub>) &nbsp;,&nbsp; <var>ν</var> = ∂Price/∂<var>σ</var></div>
+      <div class="cap"><b>Newton's method.</b> Step downhill along the slope <var>ν</var> ("vega") until the model price meets the market price. Seeded by a Manaster–Koehler first guess for guaranteed convergence.</div>
+    </div>
+
+    <div class="formula reveal">
+      <div class="eq"><var>V</var><sub>node</sub> = max&#8202;( intrinsic , &nbsp; e<sup>−rΔt</sup>·[ <var>p</var><sub>u</sub><var>V</var><sub>u</sub> + <var>p</var><sub>m</sub><var>V</var><sub>m</sub> + <var>p</var><sub>d</sub><var>V</var><sub>d</sub> ] ) &nbsp;,&nbsp; Δ<var>x</var> = <var>σ</var>√(3Δt)</div>
+      <div class="cap"><b>American (single-name options).</b> No formula exists, so we build a trinomial lattice and roll backwards, taking the better of exercising now vs. holding at every node. There's no smooth slope here — so we invert by <b>bisection</b>, ~45 lattice prices per option. This is the expensive step.</div>
+    </div>
+
+    <div class="formula reveal">
+      <div class="eq"><var>S</var> → <var>S</var> − <var>D</var> &nbsp;at each ex-date &nbsp;·&nbsp; <var>V</var><sub>before</sub>(<var>s</var>) = interp&#8202;[&#8202;<var>V</var><sub>after</sub>&#8202;]&#8202;(<var>s</var> − <var>D</var>)</div>
+      <div class="cap"><b>The dividend, done right.</b> The stock drops by the cash <var>D</var> on the ex-date. Instead of re-growing the lattice (the explosion), we keep it clean and <b>splice</b> the value across the jump by interpolation — the Vellekoop–Nieuwenhuis trick. Cost stops depending on the number of dividends.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule"/>
+
+<section id="help">
+  <div class="wrap">
+    <p class="eyebrow reveal">Where we want mentorship</p>
+    <h2 class="sec-h reveal">Make it as fast as it can<br>possibly be.</h2>
+    <p class="body reveal">The algorithm is fixed and validated. One price is now ~18&#8239;ms in Python, projected sub-millisecond in C++. But a full surface is <b style="color:var(--ink)">hundreds of options × ~45 prices each, refreshed continuously</b>. That's the open problem — and it's pure engineering.</p>
+    <div class="asklist">
+      <div class="ask reveal"><h3>Parallelism</h3><p>Hundreds of independent option prices at once — SIMD to vectorize the inner lattice math, multithreading across the option chain, or GPU. Which is worth it for lattice numerics?</p></div>
+      <div class="ask reveal"><h3>Incremental / warm-start computation</h3><p>Between market ticks, almost nothing changes. How do we recompute only what moved, instead of the whole surface every time?</p></div>
+      <div class="ask reveal"><h3>Real-time architecture</h3><p>Ingest a live broker feed, keep a continuously-updated surface, and hold end-to-end latency low. Event-driven design; separating the fast-frequent path from the slow-occasional one.</p></div>
+      <div class="ask reveal"><h3>Complexity review</h3><p>The O(N^(1+D)) trap cost us weeks. A second pair of eyes on the pipeline's algorithmic complexity — where are the remaining traps?</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="grid2" style="align-items:start; gap:24px">
+      <div>
+        <div class="status"><span class="dot" style="background:var(--cool)"></span> pricer validated · inverter in validation · C++ port pending</div>
+        <p class="mono" style="margin-top:14px; font-size:12.5px">Reference: Python / NumPy → C++, validated to &lt;10<sup>-4</sup> vol points vs exact HHL + non-recombining benchmarks.</p>
+      </div>
+      <div style="text-align:right">
+        <p class="mono" style="font-size:12.5px">§2.1 — Implied-Volatility Inversion</p>
+        <p style="margin-top:8px; font-size:12.5px">The IV sensor of a dealer-hedging-flow model. Code in a private repository, available on request.</p>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="three.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  if(typeof THREE==="undefined"){console.error("three.js failed to load");return;}
+  var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+  // ---- shared: renderer + minimal orbit controls ----
+  function makeScene(canvas, camPos, target){
+    var renderer=new THREE.WebGLRenderer({canvas:canvas, antialias:true, alpha:true});
+    renderer.setClearColor(0x000000,0);
+    var scene=new THREE.Scene();
+    var cam=new THREE.PerspectiveCamera(42,1,0.1,200);
+    var st={renderer:renderer,scene:scene,cam:cam,target:new THREE.Vector3(target[0],target[1],target[2]),
+            r:camPos.r,theta:camPos.theta,phi:camPos.phi,drag:false,px:0,py:0,auto:camPos.auto!==false,userTouched:false,visible:false};
+    function place(){
+      var r=st.r,ph=st.phi,th=st.theta;
+      cam.position.set(st.target.x+r*Math.sin(ph)*Math.sin(th), st.target.y+r*Math.cos(ph), st.target.z+r*Math.sin(ph)*Math.cos(th));
+      cam.lookAt(st.target);
+    }
+    function resize(){
+      var w=canvas.clientWidth,h=canvas.clientHeight;
+      if(w===0||h===0)return;
+      if(canvas.width!==w*devicePixelRatio||canvas.height!==h*devicePixelRatio){
+        renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(w,h,false);
+        cam.aspect=w/h; cam.updateProjectionMatrix();
+      }
+    }
+    canvas.addEventListener('pointerdown',function(e){st.drag=true;st.userTouched=true;st.px=e.clientX;st.py=e.clientY;canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener('pointerup',function(e){st.drag=false;});
+    canvas.addEventListener('pointermove',function(e){
+      if(!st.drag)return;
+      st.theta-=(e.clientX-st.px)*0.008; st.phi-=(e.clientY-st.py)*0.008;
+      st.phi=Math.max(0.15,Math.min(Math.PI-0.15,st.phi)); st.px=e.clientX; st.py=e.clientY;
+    });
+    canvas.addEventListener('wheel',function(e){e.preventDefault();st.userTouched=true;st.r*=(1+Math.sign(e.deltaY)*0.08);st.r=Math.max(camPos.rmin||3,Math.min(camPos.rmax||60,st.r));},{passive:false});
+    var io=new IntersectionObserver(function(es){es.forEach(function(en){st.visible=en.isIntersecting;});},{threshold:0.05});
+    io.observe(canvas);
+    st.place=place; st.resize=resize;
+    return st;
+  }
+
+  function cmap(t){ // 0..1 -> teal -> amber -> red
+    t=Math.max(0,Math.min(1,t));
+    var c1=[0x2a,0x9f,0xb5],c2=[0xe6,0xb2,0x4a],c3=[0xe5,0x48,0x4d];
+    var a,b,f;
+    if(t<0.5){a=c1;b=c2;f=t/0.5;}else{a=c2;b=c3;f=(t-0.5)/0.5;}
+    return [(a[0]+(b[0]-a[0])*f)/255,(a[1]+(b[1]-a[1])*f)/255,(a[2]+(b[2]-a[2])*f)/255];
+  }
+
+  var scenes=[];
+
+  // ================= SCENE: volatility surface (hero + section) =================
+  function buildSurface(canvasId, opts){
+    var canvas=document.getElementById(canvasId); if(!canvas)return null;
+    var st=makeScene(canvas,{r:opts.r||8.4,theta:0.7,phi:0.95,rmin:4,rmax:20,auto:opts.auto},[0,-0.15,0]);
+    st.scene.add(new THREE.AmbientLight(0x8fb4d6,0.55));
+    var dl=new THREE.DirectionalLight(0xffffff,0.95); dl.position.set(4,8,6); st.scene.add(dl);
+    var dl2=new THREE.DirectionalLight(0x46c6d6,0.35); dl2.position.set(-6,3,-4); st.scene.add(dl2);
+    var NX=54,NZ=44,SX=6.4,SZ=5.0, hMin=0.12,hMax=0.42, yScale=6.0;
+    function iv(u,v){ // u:-1..1 (log-moneyness-ish), v:0..1 (tenor)
+      var k=u*0.55, T=0.06+v*1.94;
+      var val=0.17 + 0.11*(-k)*Math.exp(-1.15*T) + 0.42*k*k*Math.exp(-0.8*T) + 0.02*Math.exp(-2.0*T);
+      return Math.max(hMin,Math.min(hMax,val));
+    }
+    var pos=[],col=[],idx=[];
+    for(var iz=0;iz<NZ;iz++)for(var ix=0;ix<NX;ix++){
+      var u=ix/(NX-1)*2-1, v=iz/(NZ-1);
+      var h=iv(u,v);
+      pos.push(u*SX*0.5, (h-hMin)/(hMax-hMin)*1.9-0.9, (v-0.5)*SZ);
+      var c=cmap((h-hMin)/(hMax-hMin)); col.push(c[0],c[1],c[2]);
+    }
+    for(var z=0;z<NZ-1;z++)for(var x=0;x<NX-1;x++){
+      var a=z*NX+x,b=a+1,cc=a+NX,d=cc+1;
+      idx.push(a,cc,b, b,cc,d);
+    }
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    var mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.15,side:THREE.DoubleSide,flatShading:false});
+    var mesh=new THREE.Mesh(geo,mat); st.scene.add(mesh);
+    var wire=new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color:0x0a1119,transparent:true,opacity:0.25}));
+    st.scene.add(wire);
+    // subtle floor grid
+    var grid=new THREE.GridHelper(9,18,0x1e2a3d,0x142033); grid.position.y=-1.05; st.scene.add(grid);
+    st.render=function(dt){
+      if(st.auto&&!st.userTouched&&!REDUCED)st.theta+=dt*0.12;
+      st.place(); st.renderer.render(st.scene,st.cam);
+    };
+    scenes.push(st); return st;
+  }
+
+  // ================= SCENE: lattice (recombining vs non-recombining) =================
+  function buildTree(){
+    var canvas=document.getElementById('treeCanvas'); if(!canvas)return null;
+    var st=makeScene(canvas,{r:11,theta:0.0,phi:1.15,rmin:5,rmax:26,auto:true},[3.4,0,0]);
+    st.scene.add(new THREE.AmbientLight(0x9fb4d6,0.7));
+    var dl=new THREE.DirectionalLight(0xffffff,0.7); dl.position.set(3,6,7); st.scene.add(dl);
+    var group=new THREE.Group(); st.scene.add(group);
+    var STEPS=13, dxUnit=0.62, dtUnit=0.62, exStep=7;
+    var nodeGeo=new THREE.SphereGeometry(0.055,10,10);
+    var matRec=new THREE.MeshStandardMaterial({color:0x46c6d6,roughness:0.4,emissive:0x123, emissiveIntensity:0.4});
+    var matEx=new THREE.MeshStandardMaterial({color:0xe6a94a,roughness:0.4,emissive:0x3a2a08,emissiveIntensity:0.6});
+    var matHot=new THREE.MeshStandardMaterial({color:0xef5350,roughness:0.4,emissive:0x3a0d0d,emissiveIntensity:0.5});
+    var lineRec=new THREE.LineBasicMaterial({color:0x2a4a63,transparent:true,opacity:0.5});
+    var lineHot=new THREE.LineBasicMaterial({color:0x7a2b2b,transparent:true,opacity:0.45});
+
+    function clear(){ while(group.children.length)group.remove(group.children[0]); }
+    function addNode(x,y,z,mat){ var m=new THREE.Mesh(nodeGeo,mat); m.position.set(x,y,z); group.add(m); }
+    function addLine(a,b,mat){ var g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0],a[1],a[2]),new THREE.Vector3(b[0],b[1],b[2])]); group.add(new THREE.Line(g,mat)); }
+
+    function buildRecombining(){
+      clear();
+      // recombining trinomial: at step i, levels -i..i, node at (x=i*dt, y=level*dx, z=0)
+      var count=0;
+      for(var i=0;i<=STEPS;i++){
+        for(var j=-i;j<=i;j++){
+          var x=i*dtUnit, y=j*dxUnit; count++;
+          var mat = (i===exStep)?matEx:matRec;
+          addNode(x,y,0,mat);
+          if(i<STEPS){
+            for(var dj=-1;dj<=1;dj++){ addLine([x,y,0],[x+dtUnit,(j+dj)*dxUnit,0],lineRec); }
+          }
+        }
+      }
+      document.getElementById('latHud').textContent='CLEAN LATTICE - '+count+' nodes - grows as N^2';
+    }
+    function buildNonRecombining(){
+      clear();
+      // clean up to ex-div, then each node spawns its OWN offset sub-fan in z -> visual explosion
+      var count=0;
+      for(var i=0;i<=exStep;i++) for(var j=-i;j<=i;j++){
+        var x=i*dtUnit,y=j*dxUnit; count++;
+        addNode(x,y,0,(i===exStep)?matEx:matRec);
+        if(i<exStep) for(var dj=-1;dj<=1;dj++) addLine([x,y,0],[x+dtUnit,(j+dj)*dxUnit,0],lineRec);
+      }
+      // after ex-div: every ex-div node re-roots its own sub-tree, pushed apart in z
+      var exNodes=[]; for(var j=-exStep;j<=exStep;j++) exNodes.push(j);
+      var zspread=0.5;
+      exNodes.forEach(function(j0,ni){
+        var z0=(ni-(exNodes.length-1)/2)*zspread;
+        for(var i=0;i<=STEPS-exStep;i++) for(var j=-i;j<=i;j++){
+          var x=(exStep+i)*dtUnit, y=(j0+j)*dxUnit*0.62, z=z0*(1+i*0.05); count++;
+          if(count<4200) addNode(x,y,z,matHot);
+          if(i<STEPS-exStep && count<4200) for(var dj=-1;dj<=1;dj++) addLine([x,y,z],[x+dtUnit,(j0+j+dj)*dxUnit*0.62,z*1.05],lineHot);
+        }
+      });
+      document.getElementById('latHud').textContent='EXPLODED - '+count.toLocaleString()+'+ nodes - grows as N^(1+D)';
+    }
+    var mode='rec'; buildRecombining();
+    document.getElementById('btnRec').onclick=function(){mode='rec';buildRecombining();this.classList.add('on');document.getElementById('btnNon').classList.remove('on');};
+    document.getElementById('btnNon').onclick=function(){mode='non';buildNonRecombining();this.classList.add('on');document.getElementById('btnRec').classList.remove('on');};
+    st.render=function(dt){
+      if(st.auto&&!st.userTouched&&!REDUCED)st.theta+=dt*(mode==='non'?0.18:0.10);
+      st.place(); st.renderer.render(st.scene,st.cam);
+    };
+    scenes.push(st); return st;
+  }
+
+  // ================= SCENE: latency bars (log scale) =================
+  function buildBars(){
+    var canvas=document.getElementById('barCanvas'); if(!canvas)return null;
+    var st=makeScene(canvas,{r:10,theta:0.55,phi:1.05,rmin:5,rmax:24,auto:true},[0,1.1,0]);
+    st.scene.add(new THREE.AmbientLight(0x9fb4d6,0.6));
+    var dl=new THREE.DirectionalLight(0xffffff,0.9); dl.position.set(4,8,6); st.scene.add(dl);
+    var data=[{l:'no div',ms:38,c:0x46c6d6},{l:'1 div',ms:23000,c:0xe6a94a},{l:'2 div',ms:399000,c:0xef5350},{l:'VN fix',ms:18,c:0x3ad29f}];
+    var maxlog=Math.log10(399000), gap=2.0, w=1.1;
+    var bars=[];
+    data.forEach(function(d,i){
+      var hh=Math.max(0.12,(Math.log10(d.ms)/maxlog))*5.2;
+      var geo=new THREE.BoxGeometry(w,hh,w);
+      geo.translate(0,hh/2,0);
+      var mat=new THREE.MeshStandardMaterial({color:d.c,roughness:0.35,metalness:0.2,emissive:d.c,emissiveIntensity:0.12});
+      var m=new THREE.Mesh(geo,mat); m.position.x=(i-(data.length-1)/2)*gap; m.scale.y=0.001;
+      st.scene.add(m); bars.push({m:m,hh:hh});
+    });
+    var grid=new THREE.GridHelper(9,9,0x1e2a3d,0x122031); grid.position.y=0; st.scene.add(grid);
+    var grown=false;
+    st.onVisible=function(){grown=false;};
+    st.render=function(dt){
+      if(st.auto&&!st.userTouched&&!REDUCED)st.theta+=dt*0.14;
+      bars.forEach(function(b){ var t=b.m.scale.y; b.m.scale.y=t+(1-t)*Math.min(1,dt*2.2); });
+      st.place(); st.renderer.render(st.scene,st.cam);
+    };
+    scenes.push(st); return st;
+  }
+
+  buildSurface('heroCanvas',{r:9.2,auto:true});
+  buildSurface('surfCanvas',{r:8.4,auto:true});
+  buildTree();
+  buildBars();
+
+  var last=performance.now();
+  function loop(now){
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    for(var i=0;i<scenes.length;i++){ var s=scenes[i]; if(s.visible){ s.resize(); s.render(dt);} }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // reveal on scroll + nav state
+  var ro=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add('in');});},{threshold:0.12});
+  document.querySelectorAll('.reveal').forEach(function(el){ro.observe(el);});
+  var nav=document.getElementById('nav');
+  window.addEventListener('scroll',function(){nav.classList.toggle('scrolled',window.scrollY>40);},{passive:true});
+})();
+</script>
+
+</body>
+</html>
